@@ -48,6 +48,9 @@
           ];
           propagatedBuildInputs = [lal];
         };
+
+        # Julia environment
+        juliaEnv = pkgs.julia;
       in {
         packages = {
           inherit lal lalsimulation;
@@ -56,9 +59,11 @@
 
         devShells.default = pkgs.mkShell {
           buildInputs = [
-            pkgs.julia
+            juliaEnv
             lal
             lalsimulation
+            pkgs.gcc.cc.lib
+            pkgs.gfortran.cc.lib
 
             # For testing required by `PythonCall`
             pkgs.uv
@@ -66,13 +71,22 @@
           ];
 
           shellHook = ''
-            export LD_LIBRARY_PATH="${lal}/lib:${lalsimulation}/lib:$LD_LIBRARY_PATH"
+            # Native libraries
+            export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath [
+              lal
+              lalsimulation
+              pkgs.gcc.cc.lib
+              pkgs.gfortran.cc.lib
+            ]}:$LD_LIBRARY_PATH"
+
+            # PythonCall configuration
+            export JULIA_PYTHONCALL_EXE="$PWD/test/.venv/bin/python"
+            export JULIA_CONDAPKG_BACKEND=Null
+
             echo "LAL Core compiled at: ${lal}"
             echo "LALSimulation compiled at: ${lalsimulation}"
-
-            # For testing required by `PythonCall`
-            export JULIA_PYTHONCALL_EXE="/home/pseudofractal/GitHub/LALWaveforms.jl/test/.venv/bin/python"
-            export JULIA_CONDAPKG_BACKEND="Null"
+            echo "Julia project: $JULIA_PROJECT"
+            echo "Julia depot:   $JULIA_DEPOT_PATH"
           '';
         };
       }

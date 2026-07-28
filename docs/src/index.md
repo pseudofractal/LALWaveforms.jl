@@ -5,9 +5,9 @@ CurrentModule = LALWaveforms
 # LALWaveforms
 
 LALWaveforms.jl is a Julia package for gravitational-wave waveform generation
-and detector response calculations built on top of LALSuite.
+and analysis built on top of [LALSuite](https://lscsoft.docs.ligo.org/lalsuite/7.26/index.html).
 
-Documentation is WIP.
+## API Reference
 
 ```@autodocs
 Modules = [LALWaveforms]

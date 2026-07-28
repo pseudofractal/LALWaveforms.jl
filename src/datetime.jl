@@ -1,3 +1,5 @@
+import LinearAlgebra: dot
+
 """
     greenwich_sidereal_time(time, equation_of_equinoxes = 0.0)
 
@@ -16,7 +18,7 @@ This is a direct wrapper around LALSuite's [`XLALGreenwichSiderealTime`](https:/
 Returns the sidereal time in radians as a `Float64`, measured from the Julian epoch (J2000). Note: The result is NOT modulo `2π`. 
 """
 greenwich_sidereal_time(time::GPSTime, equation_of_equinoxes::Float64 = 0.0) =
-  XLALGreenwichSiderealTime(LIGOTimeGPS(time), equation_of_equinoxes)
+    XLALGreenwichSiderealTime(LIGOTimeGPS(time), equation_of_equinoxes)
 
 """
     source_direction
@@ -33,10 +35,10 @@ at right ascension `α` and declination `δ` evaluated at the given GPS time.
 Returns a tuple `(x, y, z)` representing the unit vector in the Earth-fixed frame.
 """
 source_direction(α::Real, δ::Real, time::GPSTime) = begin
-  gha = greenwich_sidereal_time(time) - α
-  sin_gha, cos_gha = sincos(gha)
-  sinδ, cosδ = sincos(δ)
-  (cosδ * cos_gha, -cosδ * sin_gha, sinδ)
+    gha = greenwich_sidereal_time(time) - α
+    sin_gha, cos_gha = sincos(gha)
+    sinδ, cosδ = sincos(δ)
+    (cosδ * cos_gha, -cosδ * sin_gha, sinδ)
 end
 
 """
@@ -44,8 +46,8 @@ end
 
 Returns the difference in gravitational-wave arrival time between two detectors.
 
-The returned value is positive when the wavefront reaches `detector1`
-*after* `detector2`.
+The returned value is positive when the wavefront reaches `det₁`
+after `det₂`.
 
 # Arguments
 - `det₁::Detector`: First [`Detector`](@ref).
@@ -57,18 +59,17 @@ The returned value is positive when the wavefront reaches `detector1`
 # Returns
 Returns the arrival time difference in seconds.
 """
-arrival_time_difference(det₁::Detector, det₂::Detector, α::Real, δ::Real, time::GPSTime) = begin
-  nx, ny, nz = source_direction(α, δ, time)
-  x₁, y₁, z₁ = det₁.location
-  x₂, y₂, z₂ = det₂.location
-  (nx * (x₂ - x₁) + ny * (y₂ - y₁) + nz * (z₂ - z₁)) / SPEED_OF_LIGHT
-end
+arrival_time_difference(det₁::Detector, det₂::Detector, α::Real, δ::Real, time::GPSTime) =
+    dot(source_direction(α, δ, time), det₂.location .- det₁.location) / SPEED_OF_LIGHT
 
 """
     time_delay(detector, α, δ, time)
+    time_delay(detectors, α, δ, time)
 
 Returns the gravitational-wave arrival time at a detector relative to the
 Earth's center.
+For a collection of detectors, returns a collection of `Float64`s with
+the same structure as the input.
 
 A positive value indicates that the wavefront reaches the detector after
 reaching the geocenter.
@@ -76,16 +77,25 @@ reaching the geocenter.
 This is the Earth-center special case of [`arrival_time_difference`](@ref).
 
 # Arguments
-* `detector::Detector`: The [`Detector`](@ref).
+
+* `detector::Detector` or `detectors`: A single [`Detector`](@ref) or a collection of detectors.
 * `α::Real`: Source right ascension in radians.
 * `δ::Real`: Source declination in radians.
 * `time::GPSTime`: The absolute [`GPSTime`](@ref) at which to evaluate.
 
 # Returns
-Returns the arrival time delay in seconds.
+
+Returns the gravitational-wave arrival time delay relative to the Earth's
+center.
+
+When a single detector is provided, returns the arrival time delay in
+seconds.
+
+When a collection of detectors is provided, the result has the same
+container type as the input, with each detector replaced by its
+corresponding arrival time delay.
 """
-time_delay(detector::Detector, α::Real, δ::Real, time::GPSTime) = begin
-  nx, ny, nz = source_direction(α, δ, time)
-  x, y, z = detector.location
-  -(nx*x + ny*y + nz*z) / SPEED_OF_LIGHT
-end
+time_delay(detector::Detector, α::Real, δ::Real, time::GPSTime) =
+    -dot(source_direction(α, δ, time), detector.location) / SPEED_OF_LIGHT
+time_delay(detectors::DetectorCollection, α::Real, δ::Real, time::GPSTime) =
+    map(det -> time_delay(det, α, δ, time), detectors)
